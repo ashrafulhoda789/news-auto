@@ -1,0 +1,8 @@
+{
+  "name": "@news-ai/shared",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js"
+  }
+}

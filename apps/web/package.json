@@ -1,0 +1,25 @@
+{
+  "name": "@news-ai/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --port 5173",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "bunx @vinext/cloudflare deploy"
+  },
+  "dependencies": {
+    "@news-ai/shared": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "vinext": "latest"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "latest",
+    "@tailwindcss/vite": "^4.1.0",
+    "@vitejs/plugin-rsc": "latest",
+    "cf": "^1.2.0",
+    "tailwindcss": "^4.1.0",
+    "vite": "^8.0.0"
+  }
+}

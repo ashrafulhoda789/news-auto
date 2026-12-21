@@ -1,0 +1,5 @@
+[install]
+# Use Bun workspaces
+
+[workspace]
+members = ["apps/*", "packages/*"]

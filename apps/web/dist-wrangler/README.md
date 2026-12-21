@@ -1,0 +1,1 @@
+This folder contains the built output assets for the worker "news-ai-web" generated at 2026-12-21T18:47:30.799Z.

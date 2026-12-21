@@ -1,0 +1,24 @@
+{
+  "name": "news-ai-platform",
+  "private": true,
+  "packageManager": "bun@1.2.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run dev:web & bun run dev:api",
+    "dev:web": "bun run --cwd apps/web dev",
+    "dev:api": "bun run --cwd apps/api dev",
+    "build": "bun run build:web && bun run build:api",
+    "build:web": "bun run --cwd apps/web build",
+    "build:api": "bun run --cwd apps/api build",
+    "test": "bun test",
+    "lint": "echo \"No lint configured\"",
+    "typecheck": "echo \"No typecheck configured\"",
+    "db:generate": "bun run --cwd packages/database generate",
+    "db:migrate:local": "bun run --cwd packages/database migrate:local",
+    "db:migrate:remote": "bun run --cwd packages/database migrate:remote",
+    "seed:admin": "bun run --cwd apps/api seed:admin"
+  }
+}

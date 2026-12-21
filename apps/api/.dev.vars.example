@@ -1,0 +1,15 @@
+APP_ENV=development
+WEB_ORIGIN=http://127.0.0.1:5173
+SESSION_SECRET=change-me-to-a-long-random-secret
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=change-me-strong-password
+ADMIN_NAME=প্রশাসক
+AI_GATEWAY_API_KEY=
+AI_PROVIDER=vercel-ai-gateway
+AI_MODEL=nvidia/nemotron-3.5-lightning-free
+AI_MAX_RETRIES=2
+AI_REQUEST_TIMEOUT_MS=20000
+AI_DAILY_REQUEST_CAP=50
+COLLECTOR_BATCH_SIZE=10
+COLLECTOR_MAX_PER_CATEGORY=1
+COLLECTOR_ITEM_MAX_AGE_HOURS=72

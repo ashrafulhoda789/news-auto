@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.output/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+!.dev.vars.example
+*.log
+.DS_Store
+.cloudflare/
+.vinext/
+.next/
+next-env.d.ts
+vite.config.ts.timestamp-*

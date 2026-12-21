@@ -1,0 +1,20 @@
+{
+  "name": "@news-ai/database",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./schema": "./src/schema/index.js"
+  },
+  "scripts": {
+    "generate": "drizzle-kit generate",
+    "migrate:local": "wrangler d1 migrations apply news-ai-db --local --config ../../apps/api/wrangler.jsonc",
+    "migrate:remote": "wrangler d1 migrations apply news-ai-db --remote --config ../../apps/api/wrangler.jsonc"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.0"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.0"
+  }
+}
