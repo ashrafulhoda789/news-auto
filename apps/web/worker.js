@@ -1,13 +1,14 @@
-import app from './dist/server/index.js';
+﻿import app from './dist/server/index.js';
 
-const API_ORIGIN = 'https://news-ai-api.baleriontechnology.workers.dev';
+const DEFAULT_API_ORIGIN = 'https://news-ai-api.baleriontechnology.workers.dev';
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-      const target = new URL(url.pathname + url.search, API_ORIGIN);
+      const apiOrigin = (env.API_ORIGIN || DEFAULT_API_ORIGIN).replace(/\/+$/, '');
+      const target = new URL(url.pathname + url.search, apiOrigin);
       const headers = new Headers(request.headers);
       headers.delete('host');
       try {
@@ -39,7 +40,7 @@ export default {
       return await app(request);
     } catch (err) {
       console.error(err);
-      return new Response('সার্ভারে একটি সমস্যা হয়েছে।', { status: 500 });
+      return new Response('Server error', { status: 500 });
     }
   },
 };

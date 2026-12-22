@@ -1,5 +1,5 @@
 import { getDb, schema } from '@news-ai/database';
-import { and, eq, desc, sql } from 'drizzle-orm';
+import { and, eq, desc, sql, inArray } from 'drizzle-orm';
 import { aiWriterSchema, validateBanglaDraftFields } from '@news-ai/validators';
 import { OFFICIAL_CATEGORIES, CATEGORY_BY_KEY } from '@news-ai/shared';
 import { generateStructured, AiError } from '../services/ai.js';
@@ -12,20 +12,26 @@ export async function runWriter(db, env, opts = {}) {
   const categoryTargets = Object.fromEntries(categorySettings.map((c) => [c.key, Math.min(Math.max(c.targetCount, 1), 2)]));
   const maxPerCategory = Math.min(Math.max(Number(env.COLLECTOR_MAX_PER_CATEGORY || 1), 1), 2);
   const limit = Math.min(Number(env.COLLECTOR_BATCH_SIZE || 10), 25);
-  const accepted = await db.select().from(schema.collectedNews).where(eq(schema.collectedNews.status, 'accepted')).orderBy(desc(schema.collectedNews.collectedAt)).limit(limit);
+  // Auto-draft both accepted and needs_review items from the analyzer.
+  const candidates = await db.select().from(schema.collectedNews)
+    .where(inArray(schema.collectedNews.status, ['accepted', 'needs_review']))
+    .orderBy(desc(schema.collectedNews.collectedAt)).limit(limit);
   const results = [];
   const categoryCounts = {};
-  for (const item of accepted) {
+  for (const item of candidates) {
     const analysisRows = await db.select().from(schema.newsAnalysis).where(eq(schema.newsAnalysis.collectedNewsId, item.id)).orderBy(desc(schema.newsAnalysis.createdAt)).limit(1);
     const analysis = analysisRows[0];
-    if (!analysis || analysis.decision !== 'accept') { results.push({ id: item.id, status: 'skipped', reason: 'no_accepted_analysis' }); continue; }
+    if (!analysis || !['accept', 'needs_review'].includes(analysis.decision)) {
+      results.push({ id: item.id, status: 'skipped', reason: 'no_draftable_analysis' });
+      continue;
+    }
     const category = analysis.category;
     if (!CATEGORY_BY_KEY[category]) { results.push({ id: item.id, status: 'skipped', reason: 'invalid_category' }); continue; }
     if (categoryTargets[category] === undefined) { results.push({ id: item.id, status: 'skipped', reason: 'category_disabled' }); continue; }
     categoryCounts[category] = categoryCounts[category] || 0;
     if (categoryCounts[category] >= Math.min(categoryTargets[category], maxPerCategory)) { results.push({ id: item.id, status: 'skipped', reason: 'category_target_met' }); continue; }
     const source = (await db.select().from(schema.newsSources).where(eq(schema.newsSources.id, item.sourceId)).limit(1))[0];
-    if (!source || source.permissionStatus !== 'approved') {
+    if (!source || !['approved', 'metadata_only'].includes(source.permissionStatus)) {
       await db.update(schema.collectedNews).set({ status: 'rejected' }).where(eq(schema.collectedNews.id, item.id));
       results.push({ id: item.id, status: 'rejected', reason: 'source_not_permitted' });
       continue;

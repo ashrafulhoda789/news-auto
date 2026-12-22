@@ -14,6 +14,7 @@
     "build:web": "bun run --cwd apps/web build",
     "build:api": "bun run --cwd apps/api build",
     "test": "bun test",
+    "ai:smoke": "bun --env-file=apps/api/.dev.vars apps/api/src/scripts/smoke-groq.js",
     "lint": "echo \"No lint configured\"",
     "typecheck": "echo \"No typecheck configured\"",
     "db:generate": "bun run --cwd packages/database generate",

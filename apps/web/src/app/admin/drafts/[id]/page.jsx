@@ -34,6 +34,11 @@ export default function DraftDetailPage({ params }) {
       await load();
     } catch (e) { setError(e.message || 'সংরক্ষণ ব্যর্থ।'); }
   }
+  async function sendToReview() {
+    setMessage(''); setError('');
+    try { const r = await api.post(`/drafts/${id}/review`, {}); setMessage(r.message || 'পর্যালোচনার জন্য পাঠানো হয়েছে।'); await load(); }
+    catch (e) { setError(e.message || 'রিভিউয়ে পাঠানো ব্যর্থ।'); }
+  }
   async function publish() {
     setMessage(''); setError('');
     try { const r = await api.post(`/drafts/${id}/publish`, {}); setMessage(r.message || 'প্রকাশিত হয়েছে।'); await load(); }
@@ -59,7 +64,8 @@ export default function DraftDetailPage({ params }) {
         <button className="btn" onClick={save}>সংরক্ষণ</button>
         <button className="btn" onClick={regenerate}>এআই দিয়ে পুনরায় তৈরি</button>
         <button className="btn btn-danger" onClick={reject}>বাতিল করুন</button>
-        <button className="btn btn-primary" onClick={publish} disabled={draft.status !== 'pending_review'}>অনুমোদন ও প্রকাশ</button>
+        {draft.status === 'pending_review' && <button className="btn" onClick={sendToReview}>রিভিউয়ে পাঠান</button>}
+        <button className="btn btn-primary" onClick={publish} disabled={!['in_review', 'pending_review'].includes(draft.status)}>অনুমোদন ও প্রকাশ</button>
       </>}>
       {(error || message) && <Alert message={error || message} type={error ? 'error' : 'success'} />}
       <div className="grid-2">

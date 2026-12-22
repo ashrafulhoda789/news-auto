@@ -123,6 +123,65 @@ draftRoutes.post('/drafts/:id/reject', async (c) => {
   return ok(c, { item: mapDraft(item[0]) });
 });
 
+// Step 2: Drafts -> Review queue
+draftRoutes.post('/drafts/:id/review', async (c) => {
+  const admin = c.get('admin');
+  if (!admin || admin.role !== 'admin') return jsonError(c, 403, 'রিভিউয়ে পাঠানোর অনুমতি নেই।');
+  const db = getDb(c.env);
+  const id = Number(c.req.param('id'));
+  const rows = await db.select().from(schema.newsDrafts).where(eq(schema.newsDrafts.id, id)).limit(1);
+  const draft = rows[0];
+  if (!draft) return jsonError(c, 404, 'খসড়া পাওয়া যায়নি।');
+  if (draft.status === 'in_review') return ok(c, { item: mapDraft(draft), message: 'খসড়াটি ইতিমধ্যে পর্যালোচনায় আছে।' });
+  if (draft.status !== 'pending_review') return jsonError(c, 400, 'কেবল খসড়া অবস্থায় থাকা আইটেম রিভিউয়ে পাঠানো যায়।');
+  const updatedAt = new Date().toISOString();
+  const updated = await db.update(schema.newsDrafts)
+    .set({ status: 'in_review', updatedAt })
+    .where(eq(schema.newsDrafts.id, id)).returning();
+  return ok(c, { item: mapDraft(updated[0]), message: 'খসড়াটি পর্যালোচনার জন্য পাঠানো হয়েছে।' });
+});
+
+// Step 3: Publish all review-ready drafts in a single operation
+draftRoutes.post('/drafts/publish-all', async (c) => {
+  const admin = c.get('admin');
+  if (!admin || admin.role !== 'admin') return jsonError(c, 403, 'প্রকাশের অনুমতি নেই।');
+  const db = getDb(c.env);
+  const ready = await db.select().from(schema.newsDrafts).where(eq(schema.newsDrafts.status, 'in_review')).orderBy(desc(schema.newsDrafts.createdAt));
+  const statements = [];
+  const skipped = [];
+  const publishedAt = new Date().toISOString();
+  for (const draft of ready) {
+    const lang = validateBanglaDraftFields(draft);
+    if (!lang.ok) { skipped.push({ id: draft.id, reason: 'bangla_validation_failed', issues: lang.issues }); continue; }
+    const existing = await db.select({ id: schema.publishedNews.id }).from(schema.publishedNews).where(eq(schema.publishedNews.slug, draft.slug)).limit(1);
+    if (existing[0]) { skipped.push({ id: draft.id, reason: 'slug_already_published' }); continue; }
+    statements.push(db.insert(schema.publishedNews).values({
+      draftId: draft.id,
+      title: draft.title,
+      slug: draft.slug,
+      excerpt: draft.excerpt,
+      content: draft.content,
+      seoTitle: draft.seoTitle,
+      metaDescription: draft.metaDescription,
+      keywords: draft.keywords,
+      category: draft.category,
+      sourceAttribution: draft.sourceAttribution,
+      sourceUrls: draft.sourceUrls,
+      publishedAt,
+      publishedBy: admin.id
+    }));
+    statements.push(db.update(schema.newsDrafts).set({
+      status: 'published', reviewedBy: admin.id, reviewedAt: publishedAt, updatedAt: publishedAt
+    }).where(eq(schema.newsDrafts.id, draft.id)));
+  }
+  const count = statements.length / 2;
+  if (count > 0) {
+    if (typeof db.batch === 'function') await db.batch(statements);
+    else for (const stmt of statements) await stmt;
+  }
+  return ok(c, { count, skipped, message: `${count} টি সংবাদ প্রকাশিত হয়েছে।` });
+});
+
 draftRoutes.post('/drafts/:id/publish', async (c) => {
   const admin = c.get('admin');
   if (!admin || admin.role !== 'admin') return jsonError(c, 403, 'প্রকাশের অনুমতি নেই।');
@@ -135,7 +194,7 @@ draftRoutes.post('/drafts/:id/publish', async (c) => {
     const already = await db.select().from(schema.publishedNews).where(eq(schema.publishedNews.draftId, id)).limit(1);
     return ok(c, { item: already[0], message: 'সংবাদটি আগেই প্রকাশিত হয়েছে।' });
   }
-  if (draft.status !== 'pending_review') return jsonError(c, 400, 'কেবল পর্যালোচনার অপেক্ষায় থাকা খসড়া প্রকাশ করা যায়।');
+  if (!['in_review', 'pending_review'].includes(draft.status)) return jsonError(c, 400, 'কেবল পর্যালোচনার জন্য প্রস্তুত খসড়া প্রকাশ করা যায়।');
   const lang = validateBanglaDraftFields(draft);
   if (!lang.ok) return jsonError(c, 400, 'প্রকাশের আগে বাংলা ভাষা যাচাই ব্যর্থ।', { issues: lang.issues });
   const existing = await db.select().from(schema.publishedNews).where(eq(schema.publishedNews.slug, draft.slug)).limit(1);

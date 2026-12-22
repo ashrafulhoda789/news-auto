@@ -1,4 +1,4 @@
-{
+﻿{
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "news-ai-api",
 	"main": "src/index.js",
@@ -7,7 +7,13 @@
 		"nodejs_compat"
 	],
 	"vars": {
-		"APP_ENV": "development"
+		"APP_ENV": "production",
+		"WEB_ORIGIN": "https://news-ai-web.asrafulhoda789.workers.dev",
+		"AI_PROVIDER": "groq",
+		"AI_MODEL": "openai/gpt-oss-120b",
+		// Daily AI request cap enforced by apps/api/src/services/daily-cap.js (0 disables).
+		// 200 allows multiple normal analyze + auto-draft batches per day.
+		"AI_DAILY_REQUEST_CAP": "200"
 	},
 	"d1_databases": [
 		{
@@ -20,7 +26,7 @@
 	],
 	"triggers": {
 		"crons": [
-			"*/15 * * * *"
+			"0 */5 * * *"
 		]
 	}
 }

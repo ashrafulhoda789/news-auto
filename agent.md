@@ -1394,3 +1394,53 @@ Use the actual package scripts and README instructions from this repository. Nev
 - If a requirement cannot be verified, explicitly mark it as NOT VERIFIED.
 
 **Final objective:** Deliver a tested, secure, maintainable, Bangla-first AI News Automation Platform that is ready for local end-to-end testing and controlled Cloudflare deployment.
+
+
+
+
+---------------------UI update------------
+Update the Admin Overview UI in `apps/web/src/app/admin/page.jsx` (and any related action handler/component) with cleaner loading feedback and human-readable status messages instead of raw JSON:
+
+1. Per-action loading state & text below the buttons:
+   - Track which action is currently running (`collect` | `analyze` | `pipeline` | null).
+   - Disable all 3 action buttons while any request is in flight.
+   - Render a subtle status line directly below the action button group only while running:
+     - `collect`: "সংগ্রহ করা হচ্ছে"
+     - `analyze`: "বিশ্লেষণ করা হচ্ছে"
+     - `pipeline`: "প্রক্রিয়া চালানো হচ্ছে"
+
+2. Replace raw JSON output with a clean success/error message:
+   - Remove any `<pre>` / `JSON.stringify` result dump for these 3 actions.
+   - Show a single dismissible banner/alert (success or error style) with concise Bangla text:
+     - On error: show a clean error message (e.g., `res.error || res.message || "কাজটি সম্পন্ন করা যায়নি।"`).
+     - On success: summarize counts briefly without dumping raw JSON (e.g., collected count, analyzed count, drafts created if present; fallback to a short Bangla confirmation message).
+
+3. Keep existing behavior intact:
+   - Refresh overview counts and recent activity after completion.
+   - Match the existing clean, mobile-first Bangla Admin Panel styling and preserve TypeScript/JS conventions without exposing any secrets.
+   - Run `bun run --cwd apps/web build` and report modified files.
+
+
+   --------------------------New Update Section--------------------
+   Fix the public news fetching, article detail navigation, and admin sidebar scroll behavior in this Bangla News Automation Platform without changing any existing admin features, editorial workflows, API contracts, or DB schemas:
+
+1. Public Landing Page (`/`) & Detail Page (`/news/[slug]`) — Direct Fetch + Response Normalization:
+   - Normalize API responses in a shared helper so both `{ items }` / `{ item }` AND `{ ok: true, data: { items } }` / `{ ok: true, data: { item } }` work seamlessly.
+   - Ensure `/` and `/news/[slug]` reliably load published news from the public API (`GET /api/public/news` and `GET /api/public/news/:slug`):
+     - Perform a client-side fetch (with `cache: 'no-store'` / fresh query) on mount/slug change so live published items appear immediately even if SSR/edge cache is stale or wrapped.
+     - Keep clean Bangla loading, empty, and error states (with a subtle retry action on fetch error; remove any redundant "প্রচ্ছদে ফিরুন" button from the `/` empty state).
+   - Polish `/` with a clean white editorial newspaper layout (`bg-white`, centered container, single-line horizontal-scroll category bar with `সব` + categories, balanced two-column lead/latest grid, and clean `বিভাগ অনুযায়ী` sections without nested double-card clutter or fabricated image placeholders).
+
+2. Admin Published News -> Show Button:
+   - In the Admin Published News view, ensure the "Show" action links/navigates directly to `/news/${item.slug}` (opening in the same tab or expected navigation without breaking auth/session cookies).
+   - Do NOT alter any existing admin CRUD, publish, review, draft, collect, analyze, or settings features.
+
+3. Admin Sidebar Static / Non-Scrolling with Responsiveness:
+   - Update the Admin layout/shell so the sidebar stays fixed/static while scrolling:
+     - On desktop (`lg:` / `md:`): `h-screen overflow-hidden` outer shell, fixed/sticky `w-64 shrink-0` sidebar, and `flex-1 overflow-y-auto` main content area so only the content scrolls.
+     - On mobile: responsive drawer/toggle behavior preserved, with the drawer panel itself scrollable if needed while keeping existing navigation items intact.
+
+4. Verification:
+   - Verify `ok()` envelope handling in `apps/api/src/utils/http.js` if needed (without breaking existing tests).
+   - Run `bun test` and `bun run --cwd apps/web build`.
+   - Report all modified files, any API envelope/URL mismatch found, and build/test results.

@@ -19,7 +19,31 @@ export function useAdminData(path, initial = {}) {
   return { data, setData, error, loading, reload };
 }
 
-export function Alert({ message, type = 'error' }) {
+export function Alert({ message, type = 'error', onClose }) {
   if (!message) return null;
-  return <div className="card p-3" style={{ borderColor: type === 'error' ? '#fecdd3' : '#a7f3d0', background: type === 'error' ? '#fff1f2' : '#ecfdf5', color: type === 'error' ? '#9f1239' : '#065f46' }}>{message}</div>;
+  return (
+    <div
+      className="card p-3 row"
+      role={type === 'error' ? 'alert' : 'status'}
+      style={{
+        justifyContent: 'space-between',
+        flexWrap: 'nowrap',
+        borderColor: type === 'error' ? '#fecdd3' : '#a7f3d0',
+        background: type === 'error' ? '#fff1f2' : '#ecfdf5',
+        color: type === 'error' ? '#9f1239' : '#065f46',
+      }}
+    >
+      <span>{message}</span>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="বন্ধ করুন"
+          style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', fontWeight: 700, fontSize: '1.1rem', lineHeight: 1, padding: '.1rem .25rem' }}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
 }

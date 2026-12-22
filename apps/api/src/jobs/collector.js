@@ -1,16 +1,37 @@
-﻿import { getDb, schema, ensureSeedData } from '@news-ai/database';
-import { eq, and, desc, gte, inArray, sql } from 'drizzle-orm';
+﻿import { schema, ensureSeedData } from '@news-ai/database';
+import { eq, and, desc, inArray, sql } from 'drizzle-orm';
 import { parseFeed } from '../services/parser.js';
-import { normalizeUrl, normalizeTitle, hashText, truncate, similarity } from '../utils/text.js';
+import { normalizeUrl, normalizeTitle, hashText } from '../utils/text.js';
 import { logJob } from '../services/audit.js';
-
-import { OFFICIAL_CATEGORIES, CATEGORY_BY_KEY } from '@news-ai/shared';
+import { OFFICIAL_CATEGORIES } from '@news-ai/shared';
 
 export async function runCollector(db, env, opts = {}) {
   await ensureSeedData(db);
   const startedAt = new Date().toISOString();
-  const sources = await db.select().from(schema.newsSources).where(and(eq(schema.newsSources.enabled, true), eq(schema.newsSources.permissionStatus, 'approved')));
-  let totalNew = 0; let failed = 0;
+  const sources = await db.select().from(schema.newsSources).where(
+    and(
+      eq(schema.newsSources.enabled, true),
+      inArray(schema.newsSources.permissionStatus, ['approved', 'metadata_only'])
+    )
+  );
+  if (sources.length === 0) {
+    const totalSources = await db.select({ value: sql`count(*)` }).from(schema.newsSources);
+    const enabledCount = await db.select({ value: sql`count(*)` }).from(schema.newsSources).where(eq(schema.newsSources.enabled, true));
+    const approvedCount = await db.select({ value: sql`count(*)` }).from(schema.newsSources).where(inArray(schema.newsSources.permissionStatus, ['approved', 'metadata_only']));
+    const meta = {
+      trigger: opts.trigger || 'manual',
+      reason: 'no_eligible_sources',
+      totalSources: Number(totalSources[0]?.value || 0),
+      enabledSources: Number(enabledCount[0]?.value || 0),
+      permittedSources: Number(approvedCount[0]?.value || 0),
+      hint: 'Enable a source and set permissionStatus to approved or metadata_only, and ensure feedUrl is set.'
+    };
+    await logJob(db, { jobType: 'collect_all', status: 'completed', startedAt, finishedAt: new Date().toISOString(), itemsProcessed: 0, metadata: meta });
+    return { status: 'completed', sources: [], totalNew: 0, ...meta };
+  }
+
+  let totalNew = 0;
+  let failed = 0;
   const perSource = [];
   for (const source of sources) {
     try {
@@ -32,28 +53,36 @@ export async function runCollectorForSource(db, env, sourceId, opts = {}, source
   await ensureSeedData(db);
   const startedAt = new Date().toISOString();
   const source = sourceRow || (await db.select().from(schema.newsSources).where(eq(schema.newsSources.id, Number(sourceId))).limit(1))[0];
-  if (!source) return { status: 'failed', error: 'সূত্র পাওয়া যায়নি।' };
-  if (!source.enabled) return { status: 'failed', error: 'সূত্র নিষ্ক্রিয়।' };
-  if (!['approved','metadata_only'].includes(source.permissionStatus)) {
-    await logJob(db, { jobType: 'collect_source', sourceId: source.id, status: 'failed', startedAt, finishedAt: new Date().toISOString(), errorMessage: 'অনুমতি অনুমোদিত নয়', metadata: { permissionStatus: source.permissionStatus } });
-    return { status: 'failed', error: 'সূত্রের অনুমতি অনুমোদিত নয়।' };
+  if (!source) return { status: 'failed', error: 'Source not found.' };
+  if (!source.enabled) return { status: 'failed', error: 'Source is disabled. Enable it first.' };
+  if (!['approved', 'metadata_only'].includes(source.permissionStatus)) {
+    await logJob(db, { jobType: 'collect_source', sourceId: source.id, status: 'failed', startedAt, finishedAt: new Date().toISOString(), errorMessage: 'Source permission not approved', metadata: { permissionStatus: source.permissionStatus } });
+    return { status: 'failed', error: 'Source permission is not approved/metadata_only.' };
   }
   if (!source.feedUrl) {
-    await logJob(db, { jobType: 'collect_source', sourceId: source.id, status: 'failed', startedAt, finishedAt: new Date().toISOString(), errorMessage: 'ফিড URL নেই' });
-    return { status: 'failed', error: 'ফিড URL নেই।' };
+    await logJob(db, { jobType: 'collect_source', sourceId: source.id, status: 'failed', startedAt, finishedAt: new Date().toISOString(), errorMessage: 'Missing feed URL' });
+    return { status: 'failed', error: 'Feed URL is missing.' };
   }
 
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
-    const res = await fetch(source.feedUrl, { signal: controller.signal, headers: { 'User-Agent': 'BanglaNewsCollector/0.1 (+authorized-use)' } });
+    const res = await fetch(source.feedUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'BanglaNewsCollector/0.1 (+authorized-use)',
+        'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*'
+      }
+    });
     clearTimeout(timeout);
-    if (!res.ok) throw new Error(`ফিড আনা যায়নি (HTTP ${res.status})`);
+    if (!res.ok) throw new Error(`Feed fetch failed (HTTP ${res.status})`);
     const xml = await res.text();
     const parsed = parseFeed(xml, source.feedUrl);
     const maxAgeHours = Number(env.COLLECTOR_ITEM_MAX_AGE_HOURS || 72);
     const cutoff = Date.now() - maxAgeHours * 3600 * 1000;
-    let newItems = 0; let duplicates = 0; let skipped = 0;
+    let newItems = 0;
+    let duplicates = 0;
+    let skipped = 0;
     for (const item of parsed.slice(0, 50)) {
       if (!item.url) { skipped++; continue; }
       let canonicalUrl;
@@ -64,14 +93,13 @@ export async function runCollectorForSource(db, env, sourceId, opts = {}, source
       const titleHash = await hashText(normTitle || canonicalUrl);
       const existing = await db.select({ id: schema.collectedNews.id }).from(schema.collectedNews).where(and(eq(schema.collectedNews.sourceId, source.id), eq(schema.collectedNews.canonicalUrl, canonicalUrl))).limit(1);
       if (existing[0]) { duplicates++; continue; }
-      // title-hash duplicate across recent items -> mark as duplicate record but don't create draft candidate
       const hashDup = await db.select({ id: schema.collectedNews.id }).from(schema.collectedNews).where(eq(schema.collectedNews.normalizedTitleHash, titleHash)).limit(1);
       const status = hashDup[0] ? 'duplicate' : 'collected';
       const categoryHint = mapCategoryHint(source, item.categoryHint);
       await db.insert(schema.collectedNews).values({
         sourceId: source.id,
         externalId: item.externalId || null,
-        title: item.title || '(শিরোনাম নেই)',
+        title: item.title || '(untitled)',
         canonicalUrl,
         normalizedTitleHash: titleHash,
         description: source.permissionStatus === 'metadata_only' ? null : (item.description || null),
@@ -82,7 +110,8 @@ export async function runCollectorForSource(db, env, sourceId, opts = {}, source
         categoryHint,
         rawMetadata: JSON.stringify({ author: item.author || null, originalCategory: item.categoryHint || null, feedUrl: source.feedUrl })
       });
-      if (status === 'collected') newItems++; else duplicates++;
+      if (status === 'collected') newItems++;
+      else duplicates++;
     }
     await db.update(schema.newsSources).set({ lastFetchedAt: new Date().toISOString(), lastSuccessAt: new Date().toISOString(), lastError: null, updatedAt: new Date().toISOString() }).where(eq(schema.newsSources.id, source.id));
     await logJob(db, { jobType: 'collect_source', sourceId: source.id, status: 'completed', startedAt, finishedAt: new Date().toISOString(), itemsProcessed: newItems, metadata: { duplicates, skipped, parsed: parsed.length, trigger: opts.trigger || 'manual' } });
@@ -101,7 +130,6 @@ function mapCategoryHint(source, rawCategory) {
   try { mapping = typeof source.categoryMapping === 'string' ? JSON.parse(source.categoryMapping) : (source.categoryMapping || {}); } catch {}
   const key = String(rawCategory).trim().toLowerCase();
   if (mapping[key]) return mapping[key];
-  // try match by Bangla label or key
   for (const c of OFFICIAL_CATEGORIES) {
     if (c.key === key || c.slug === key || c.label === rawCategory) return c.key;
   }

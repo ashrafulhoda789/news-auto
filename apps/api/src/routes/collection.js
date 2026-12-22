@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+﻿import { Hono } from 'hono';
 import { getDb, schema } from '@news-ai/database';
 import { requireAdmin } from '../middleware/auth.js';
 import { requireSameOrigin } from '../middleware/csrf.js';
@@ -19,8 +19,10 @@ collectionRoutes.post('/collector/run', async (c) => {
 
 collectionRoutes.post('/analysis/run', async (c) => {
   const db = getDb(c.env);
-  const result = await runAnalyzer(db, c.env, { trigger: 'manual' });
-  return ok(c, { result });
+  // Auto-draft accepted + needs_review items immediately after analysis.
+  const analyze = await runAnalyzer(db, c.env, { trigger: 'manual' });
+  const write = await runWriter(db, c.env, { trigger: 'manual-auto-draft' });
+  return ok(c, { result: { ...analyze, write } });
 });
 
 collectionRoutes.post('/pipeline/run', async (c) => {
@@ -58,7 +60,7 @@ collectionRoutes.get('/collected-news/:id', async (c) => {
   const db = getDb(c.env);
   const id = Number(c.req.param('id'));
   const rows = await db.select().from(schema.collectedNews).where(eq(schema.collectedNews.id, id)).limit(1);
-  if (!rows[0]) return jsonError(c, 404, 'সংগৃহীত সংবাদটি পাওয়া যায়নি।');
+  if (!rows[0]) return jsonError(c, 404, 'Collected item not found.');
   const analyses = await db.select().from(schema.newsAnalysis).where(eq(schema.newsAnalysis.collectedNewsId, id)).orderBy(desc(schema.newsAnalysis.createdAt));
   return ok(c, { item: rows[0], analyses });
 });

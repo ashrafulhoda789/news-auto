@@ -32,8 +32,8 @@ describe('daily cap helper', () => {
   it('never returns negative', () => {
     expect(remainingAiDailyCap(999, { AI_DAILY_REQUEST_CAP: 50 })).toBe(0);
   });
-  it('treats missing or zero cap as disabled (default 50)', () => {
-    expect(remainingAiDailyCap(0, { AI_DAILY_REQUEST_CAP: 0 })).toBe(50);
-    expect(remainingAiDailyCap(0, {})).toBe(50);
+  it('uses default cap 200 when unset and allows 0 to disable the cap', () => {
+    expect(remainingAiDailyCap(0, {})).toBe(200);
+    expect(remainingAiDailyCap(0, { AI_DAILY_REQUEST_CAP: 0 })).toBe(0);
   });
 });

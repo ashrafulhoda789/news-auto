@@ -25,6 +25,8 @@ cp apps/api/.dev.vars.example apps/api/.dev.vars
 
 Set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `AI_GATEWAY_API_KEY` in `apps/api/.dev.vars`. The seeded admin is created on first login when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are present. The current free Nemotron model ID documented by Vercel is `nvidia/nemotron-3.5-lightning-free`; keep `AI_MODEL` configurable because availability can change.
 
+Branding (optional): the public header name and tagline are placeholders. Set `VITE_SITE_NAME` and `VITE_SITE_TAGLINE` in `apps/web/.env.local` to replace them with the publication's real branding.
+
 Create the D1 database and put its ID in `apps/api/wrangler.jsonc`:
 
 ```bash

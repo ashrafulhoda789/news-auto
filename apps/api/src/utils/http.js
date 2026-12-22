@@ -1,4 +1,4 @@
-export function jsonError(c, status, message, extra = {}) {
+﻿export function jsonError(c, status, message, extra = {}) {
   return c.json({ ok: false, message, ...extra }, status);
 }
 
@@ -16,13 +16,22 @@ export function getCookie(c, name) {
   return null;
 }
 
+function cookieFlags(c, env) {
+  const url = new URL(c.req.url);
+  const isHttps = url.protocol === 'https:';
+  // SameSite=None required when web and api are on different origins; Secure required for SameSite=None.
+  // Default to cross-site compatible in production/https deployments.
+  const crossSite = (env.COOKIE_SAMESITE || '').toLowerCase() === 'none' || isHttps;
+  const sameSite = crossSite ? 'None' : 'Lax';
+  const secure = crossSite && isHttps ? '; Secure' : '';
+  return `; Path=/; HttpOnly; SameSite=${sameSite}${secure}`;
+}
+
 export function setSessionCookie(c, token, env) {
-  const secure = (env.APP_ENV || '').toLowerCase() === 'production' ? '; Secure' : '';
   const maxAge = 60 * 60 * 24 * 7;
-  c.header('Set-Cookie', `session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`);
+  c.header('Set-Cookie', `session=${encodeURIComponent(token)}${cookieFlags(c, env)}; Max-Age=${maxAge}`, { append: true });
 }
 
 export function clearSessionCookie(c, env) {
-  const secure = (env.APP_ENV || '').toLowerCase() === 'production' ? '; Secure' : '';
-  c.header('Set-Cookie', `session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  c.header('Set-Cookie', `session=${cookieFlags(c, env)}; Max-Age=0`, { append: true });
 }

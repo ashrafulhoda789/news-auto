@@ -22,7 +22,7 @@ export const CATEGORY_BY_KEY = Object.fromEntries(OFFICIAL_CATEGORIES.map((c) =>
 
 export const SOURCE_PERMISSION_STATUSES = ['approved', 'metadata_only', 'pending_review', 'disabled'];
 export const SOURCE_TYPES = ['rss', 'api', 'manual'];
-export const DRAFT_STATUSES = ['pending_review', 'rejected', 'published'];
+export const DRAFT_STATUSES = ['pending_review', 'in_review', 'rejected', 'published'];
 export const COLLECTED_STATUSES = ['collected', 'analyzed', 'accepted', 'rejected', 'needs_review', 'duplicate', 'drafted'];
 export const ANALYSIS_DECISIONS = ['accept', 'reject', 'needs_review'];
 export const RELIABILITY_STATUSES = ['corroborated', 'partially_corroborated', 'unverified', 'conflicting'];
@@ -30,6 +30,7 @@ export const JOB_STATUSES = ['queued', 'running', 'completed', 'partial', 'faile
 
 export const STATUS_LABELS_BN = {
   pending_review: 'পর্যালোচনার অপেক্ষায়',
+  in_review: 'পর্যালোচনায়',
   rejected: 'বাতিল',
   published: 'প্রকাশিত',
   approved: 'অনুমোদিত',

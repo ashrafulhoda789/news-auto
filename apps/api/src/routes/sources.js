@@ -1,5 +1,5 @@
-import { Hono } from 'hono';
-import { getDb } from '@news-ai/database';
+﻿import { Hono } from 'hono';
+import { getDb, ensureSeedData } from '@news-ai/database';
 import { requireAdmin } from '../middleware/auth.js';
 import { requireSameOrigin } from '../middleware/csrf.js';
 import { ok, jsonError } from '../utils/http.js';
@@ -12,6 +12,7 @@ sourceRoutes.use('*', requireSameOrigin, requireAdmin);
 
 sourceRoutes.get('/', async (c) => {
   const db = getDb(c.env);
+  await ensureSeedData(db);
   const items = await listSources(db);
   return ok(c, { items: items.map(mapSource) });
 });
@@ -19,27 +20,43 @@ sourceRoutes.get('/', async (c) => {
 sourceRoutes.post('/', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const parsed = sourceCreateSchema.safeParse(body);
-  if (!parsed.success) return jsonError(c, 400, 'সূত্রের তথ্য সঠিক নয়।', { issues: parsed.error.flatten() });
+  if (!parsed.success) return jsonError(c, 400, 'Invalid source data.', { issues: parsed.error.flatten() });
   const db = getDb(c.env);
-  const item = await createSource(db, parsed.data);
-  return ok(c, { item: mapSource(item) }, 201);
+  try {
+    const item = await createSource(db, parsed.data);
+    return ok(c, { item: mapSource(item) }, 201);
+  } catch (e) {
+    const msg = String(e?.message || e);
+    if (msg.includes('UNIQUE') || msg.toLowerCase().includes('unique')) {
+      return jsonError(c, 409, 'A source with this key/name already exists.');
+    }
+    throw e;
+  }
 });
 
 sourceRoutes.get('/:id', async (c) => {
   const db = getDb(c.env);
   const item = await getSource(db, c.req.param('id'));
-  if (!item) return jsonError(c, 404, 'সূত্র পাওয়া যায়নি।');
+  if (!item) return jsonError(c, 404, 'Source not found.');
   return ok(c, { item: mapSource(item) });
 });
 
 sourceRoutes.patch('/:id', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const parsed = sourceUpdateSchema.safeParse(body);
-  if (!parsed.success) return jsonError(c, 400, 'সূত্রের তথ্য সঠিক নয়।', { issues: parsed.error.flatten() });
+  if (!parsed.success) return jsonError(c, 400, 'Invalid source data.', { issues: parsed.error.flatten() });
   const db = getDb(c.env);
-  const item = await updateSource(db, c.req.param('id'), parsed.data);
-  if (!item) return jsonError(c, 404, 'সূত্র পাওয়া যায়নি।');
-  return ok(c, { item: mapSource(item) });
+  try {
+    const item = await updateSource(db, c.req.param('id'), parsed.data);
+    if (!item) return jsonError(c, 404, 'Source not found.');
+    return ok(c, { item: mapSource(item) });
+  } catch (e) {
+    const msg = String(e?.message || e);
+    if (msg.includes('UNIQUE') || msg.toLowerCase().includes('unique')) {
+      return jsonError(c, 409, 'A source with this key/name already exists.');
+    }
+    throw e;
+  }
 });
 
 sourceRoutes.delete('/:id', async (c) => {

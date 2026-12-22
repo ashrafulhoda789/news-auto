@@ -22,7 +22,7 @@ export default function SettingsPage() {
         <h2 className="font-bold mb-2">অফিশিয়াল বিভাগসমূহ</h2>
         <p className="muted text-sm">প্রতি রানে প্রতি বিভাগে সর্বোচ্চ ১ বা ২টি নতুন খসড়া।</p>
         {loading ? <p className="muted mt-3">লোড হচ্ছে…</p> : (
-          <table className="table mt-4"><thead><tr><th>#</th><th>বাংলা লেবেল</th><th>কী</th><th>সক্রিয়</th><th>লক্ষ্য</th></tr></thead><tbody>
+          <div className="table-wrap mt-4"><table className="table"><thead><tr><th>ক্রম</th><th>বিভাগ</th><th>কী</th><th>সক্রিয়</th><th>লক্ষ্যমাত্রা</th></tr></thead><tbody>
             {(data.items || []).map((c,i)=><tr key={c.id}>
               <td>{i+1}</td><td>{c.labelBn}</td><td className="muted text-xs">{c.key}</td>
               <td><button className="btn" onClick={()=>patch(c.id,{enabled:!c.enabled})}>{c.enabled ? 'হ্যাঁ' : 'না'}</button></td>
@@ -30,7 +30,7 @@ export default function SettingsPage() {
                 <option value="1">১</option><option value="2">২</option>
               </select></td>
             </tr>)}
-          </tbody></table>
+          </tbody></table></div>
         )}
       </div>
     </AdminShell>

@@ -34,7 +34,7 @@ export const draftUpdateSchema = z.object({
   keywords: z.array(z.string().min(1).max(50)).max(12).optional(),
   category: categoryKeySchema.optional(),
   sourceAttribution: z.string().min(2).max(500).optional(),
-  status: z.enum(['pending_review','rejected','published']).optional(),
+  status: z.enum(['pending_review','in_review','rejected','published']).optional(),
   rejectionReason: z.string().max(1000).optional().nullable()
 });
 

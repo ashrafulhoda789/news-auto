@@ -50,7 +50,7 @@ export default function SourcesPage() {
       <div className="card p-4">
         <h2 className="font-bold mb-3">সকল সূত্র</h2>
         {loading ? <p className="muted">লোড হচ্ছে…</p> : (
-          <table className="table"><thead><tr><th>নাম</th><th>অনুমতি</th><th>অবস্থা</th><th>ফিড</th><th>শেষ সংগ্রহ</th><th>অ্যাকশন</th></tr></thead><tbody>
+          <div className="table-wrap"><table className="table"><thead><tr><th>নাম</th><th>অনুমতি</th><th>অবস্থা</th><th>ফিড</th><th>শেষ সংগ্রহ</th><th>অ্যাকশন</th></tr></thead><tbody>
             {(data.items || []).map((s) => <tr key={s.id}>
               <td><strong>{s.name}</strong><br/><span className="muted text-xs">{s.homepageUrl || ''}</span></td>
               <td><span className="badge">{STATUS_LABELS_BN[s.permissionStatus] || s.permissionStatus}</span></td>
@@ -63,7 +63,7 @@ export default function SourcesPage() {
                 {s.feedUrl && <button className="btn btn-primary" onClick={()=>collect(s.id)}>সংগ্রহ</button>}
               </td>
             </tr>)}
-          </tbody></table>
+          </tbody></table></div>
         )}
       </div>
     </AdminShell>

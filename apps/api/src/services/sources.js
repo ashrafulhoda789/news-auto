@@ -1,9 +1,9 @@
-import { schema } from '@news-ai/database';
+﻿import { schema } from '@news-ai/database';
 import { eq, desc } from 'drizzle-orm';
 import { slugify } from '@news-ai/shared';
 
 export async function listSources(db) {
-  return db.select().from(schema.newsSources).orderBy(desc(schema.updatedAt));
+  return db.select().from(schema.newsSources).orderBy(desc(schema.newsSources.updatedAt));
 }
 
 export async function getSource(db, id) {
@@ -43,3 +43,4 @@ export async function updateSource(db, id, patch) {
 export async function deleteSource(db, id) {
   await db.delete(schema.newsSources).where(eq(schema.newsSources.id, Number(id)));
 }
+

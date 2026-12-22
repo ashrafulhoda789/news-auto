@@ -1,6 +1,11 @@
-import { OFFICIAL_CATEGORIES, SOURCE_SEEDS } from '@news-ai/shared';
+﻿import { OFFICIAL_CATEGORIES, SOURCE_SEEDS } from '@news-ai/shared';
 import { schema } from './client.js';
 import { eq } from 'drizzle-orm';
+
+// Only include feed URLs that are confirmed to return RSS/Atom from a normal server fetch.
+const DEFAULT_FEEDS = {
+  'prothom-alo': 'https://www.prothomalo.com/feed',
+};
 
 export async function ensureSeedData(db) {
   // categories
@@ -18,7 +23,7 @@ export async function ensureSeedData(db) {
       });
     }
   }
-  // sources
+  // sources (insert missing only; never overwrite admin-configured values)
   for (const s of SOURCE_SEEDS) {
     const existing = await db.select().from(schema.newsSources).where(eq(schema.newsSources.key, s.key)).limit(1);
     if (!existing[0]) {
@@ -26,15 +31,22 @@ export async function ensureSeedData(db) {
         name: s.name,
         key: s.key,
         homepageUrl: s.homepageUrl,
-        feedUrl: null,
+        feedUrl: DEFAULT_FEEDS[s.key] || null,
         sourceType: 'rss',
         language: s.defaultLanguage || 'bn',
         permissionStatus: 'pending_review',
         enabled: false,
         pollingIntervalMinutes: 15,
-        permissionNotes: 'ফিড URL এবং ব্যবহারের অনুমতি যাচাই প্রয়োজন। অনুমতি নিশ্চিত না হওয়া পর্যন্ত নিষ্ক্রিয়।',
+        permissionNotes: 'Add/confirm feed URL and permission before enabling. Only collect from permitted sources.',
         categoryMapping: '{}'
       });
+    } else {
+      // Fill missing feed URL for known safe defaults only when empty.
+      const row = existing[0];
+      const feedUrl = (!row.feedUrl && DEFAULT_FEEDS[s.key]) ? DEFAULT_FEEDS[s.key] : null;
+      if (feedUrl) {
+        await db.update(schema.newsSources).set({ feedUrl, updatedAt: new Date().toISOString() }).where(eq(schema.newsSources.id, row.id));
+      }
     }
   }
 }
