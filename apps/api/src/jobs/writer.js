@@ -61,6 +61,7 @@ export async function runWriter(db, env, opts = {}) {
         category: finalCategory,
         sourceAttribution: draftData.sourceAttribution,
         sourceUrls: JSON.stringify(draftData.sourceUrls),
+        imageUrl: item.imageUrl || null,
         status: 'pending_review',
         modelId: gen.modelId,
         promptVersion: gen.promptVersion

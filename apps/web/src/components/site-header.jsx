@@ -17,11 +17,7 @@ export function SiteHeader() {
             <a href="/admin/login">প্রশাসক প্রবেশ</a>
           </nav>
         </div>
-        <nav className="row mt-3 text-sm" aria-label="বিভাগসমূহ">
-          {OFFICIAL_CATEGORIES.map((c) => (
-            <a key={c.key} href={`/category/${c.slug}`} className="badge">{c.label}</a>
-          ))}
-        </nav>
+        
       </div>
     </header>
   );

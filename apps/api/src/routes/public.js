@@ -45,11 +45,33 @@ publicRoutes.get("/categories", async (c) => {
   return ok(c, { items: OFFICIAL_CATEGORIES });
 });
 
+publicRoutes.get("/category/:slug/news", async (c) => {
+  const db = getDb(c.env);
+  const slug = c.req.param("slug");
+  const category = OFFICIAL_CATEGORIES.find((c) => c.slug === slug)?.key;
+  if (!category) return jsonError(c, 404, "বিভাগটি পাওয়া যায়নি।");
+  const rawLimit = Number(c.req.query("limit") ?? 20);
+  const rawOffset = Number(c.req.query("offset") ?? 0);
+  const limit = Number.isFinite(rawLimit)
+    ? Math.min(Math.max(rawLimit, 1), 50)
+    : 20;
+  const offset = Number.isFinite(rawOffset) ? Math.max(rawOffset, 0) : 0;
+  const items = await db
+    .select()
+    .from(schema.publishedNews)
+    .where(eq(schema.publishedNews.category, category))
+    .orderBy(desc(schema.publishedNews.publishedAt))
+    .limit(limit)
+    .offset(offset);
+  return ok(c, { items: items.map(mapPublished), category });
+});
+
 function mapPublished(row) {
   return {
     ...row,
     keywords: safeJson(row.keywords, []),
     sourceUrls: safeJson(row.sourceUrls, []),
+    imageUrl: row.imageUrl || null,
   };
 }
 function safeJson(v, fallback) {

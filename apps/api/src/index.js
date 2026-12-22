@@ -40,11 +40,14 @@ app.use("/api/*", async (c, next) => {
 
 app.get("/api/health", (c) => c.json({ ok: true, service: "news-ai-api" }));
 
+// Public routes must be registered BEFORE the /api mounts below: those mounts
+// apply admin auth via a "*" wildcard (draftRoutes/collectionRoutes), which would
+// otherwise also protect /api/public/* and return 401 to anonymous readers.
 app.route("/api/auth", authRoutes);
 app.route("/api/sources", sourceRoutes);
+app.route("/api/public", publicRoutes);
 app.route("/api", collectionRoutes);
 app.route("/api", draftRoutes);
-app.route("/api/public", publicRoutes);
 app.route("/api/admin", adminRoutes);
 app.route("/api/admin", adminCategoryRoutes);
 

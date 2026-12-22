@@ -1,6 +1,6 @@
 ﻿import { schema, ensureSeedData } from '@news-ai/database';
 import { eq, and, desc, inArray, sql } from 'drizzle-orm';
-import { parseFeed } from '../services/parser.js';
+import { parseFeed, extractImageFromHtmlMeta } from '../services/parser.js';
 import { normalizeUrl, normalizeTitle, hashText } from '../utils/text.js';
 import { logJob } from '../services/audit.js';
 import { OFFICIAL_CATEGORIES } from '@news-ai/shared';
@@ -96,6 +96,11 @@ export async function runCollectorForSource(db, env, sourceId, opts = {}, source
       const hashDup = await db.select({ id: schema.collectedNews.id }).from(schema.collectedNews).where(eq(schema.collectedNews.normalizedTitleHash, titleHash)).limit(1);
       const status = hashDup[0] ? 'duplicate' : 'collected';
       const categoryHint = mapCategoryHint(source, item.categoryHint);
+      let finalImageUrl = item.imageUrl || null;
+      if (!finalImageUrl && canonicalUrl) {
+        const articleImage = await extractImageFromArticlePage(canonicalUrl);
+        if (articleImage) finalImageUrl = articleImage;
+      }
       await db.insert(schema.collectedNews).values({
         sourceId: source.id,
         externalId: item.externalId || null,
@@ -108,7 +113,8 @@ export async function runCollectorForSource(db, env, sourceId, opts = {}, source
         status,
         eventGroupId: hashDup[0] ? hashDup[0].id : null,
         categoryHint,
-        rawMetadata: JSON.stringify({ author: item.author || null, originalCategory: item.categoryHint || null, feedUrl: source.feedUrl })
+        imageUrl: finalImageUrl || null,
+        rawMetadata: JSON.stringify({ author: item.author || null, originalCategory: item.categoryHint || null, feedUrl: source.feedUrl, imageUrl: finalImageUrl || null })
       });
       if (status === 'collected') newItems++;
       else duplicates++;
@@ -121,6 +127,28 @@ export async function runCollectorForSource(db, env, sourceId, opts = {}, source
     await db.update(schema.newsSources).set({ lastFetchedAt: new Date().toISOString(), lastError: msg, updatedAt: new Date().toISOString() }).where(eq(schema.newsSources.id, source.id));
     await logJob(db, { jobType: 'collect_source', sourceId: source.id, status: 'failed', startedAt, finishedAt: new Date().toISOString(), errorMessage: msg });
     return { status: 'failed', error: msg };
+  }
+}
+
+async function extractImageFromArticlePage(canonicalUrl) {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 7000);
+    const res = await fetch(canonicalUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; BanglaNewsCollector/0.1; +authorized-use)',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+      }
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return null;
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('text/html')) return null;
+    const html = await res.text();
+    return extractImageFromHtmlMeta(html, canonicalUrl);
+  } catch {
+    return null;
   }
 }
 

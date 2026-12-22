@@ -72,6 +72,7 @@ export const collectedNews = sqliteTable('collected_news', {
   status: text('status').notNull().default('collected'),
   eventGroupId: integer('event_group_id'),
   categoryHint: text('category_hint'),
+  imageUrl: text('image_url'),
   rawMetadata: text('raw_metadata_json').notNull().default('{}')
 }, (t) => ({
   collectedUrlUidx: uniqueIndex('collected_news_source_url_uidx').on(t.sourceId, t.canonicalUrl),
@@ -112,6 +113,7 @@ export const newsDrafts = sqliteTable('news_drafts', {
   category: text('category').notNull(),
   sourceAttribution: text('source_attribution').notNull(),
   sourceUrls: text('source_urls_json').notNull().default('[]'),
+  imageUrl: text('image_url'),
   status: text('status').notNull().default('pending_review'),
   rejectionReason: text('rejection_reason'),
   modelId: text('model_id'),
@@ -139,6 +141,7 @@ export const publishedNews = sqliteTable('published_news', {
   category: text('category').notNull(),
   sourceAttribution: text('source_attribution').notNull(),
   sourceUrls: text('source_urls_json').notNull().default('[]'),
+  imageUrl: text('image_url'),
   publishedAt: text('published_at').notNull().default(now()),
   publishedBy: integer('published_by').references(() => users.id)
 }, (t) => ({

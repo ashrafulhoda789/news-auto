@@ -18,6 +18,7 @@ function mapDraft(row, analysis = null) {
     ...row,
     keywords: safeJson(row.keywords, []),
     sourceUrls: safeJson(row.sourceUrls, []),
+    imageUrl: row.imageUrl || null,
     analysis,
   };
 }
@@ -167,6 +168,7 @@ draftRoutes.post('/drafts/publish-all', async (c) => {
       category: draft.category,
       sourceAttribution: draft.sourceAttribution,
       sourceUrls: draft.sourceUrls,
+      imageUrl: draft.imageUrl || null,
       publishedAt,
       publishedBy: admin.id
     }));
@@ -200,21 +202,22 @@ draftRoutes.post('/drafts/:id/publish', async (c) => {
   const existing = await db.select().from(schema.publishedNews).where(eq(schema.publishedNews.slug, draft.slug)).limit(1);
   if (existing[0]) return jsonError(c, 409, 'এই স্লগে ইতিমধ্যে সংবাদ প্রকাশিত হয়েছে।');
   const publishedAt = new Date().toISOString();
-  const inserted = await db.insert(schema.publishedNews).values({
-    draftId: draft.id,
-    title: draft.title,
-    slug: draft.slug,
-    excerpt: draft.excerpt,
-    content: draft.content,
-    seoTitle: draft.seoTitle,
-    metaDescription: draft.metaDescription,
-    keywords: draft.keywords,
-    category: draft.category,
-    sourceAttribution: draft.sourceAttribution,
-    sourceUrls: draft.sourceUrls,
-    publishedAt,
-    publishedBy: admin.id
-  }).returning();
+    const inserted = await db.insert(schema.publishedNews).values({
+      draftId: draft.id,
+      title: draft.title,
+      slug: draft.slug,
+      excerpt: draft.excerpt,
+      content: draft.content,
+      seoTitle: draft.seoTitle,
+      metaDescription: draft.metaDescription,
+      keywords: draft.keywords,
+      category: draft.category,
+      sourceAttribution: draft.sourceAttribution,
+      sourceUrls: draft.sourceUrls,
+      imageUrl: draft.imageUrl || null,
+      publishedAt,
+      publishedBy: admin.id
+    }).returning();
   await db.update(schema.newsDrafts).set({ status: 'published', reviewedBy: admin.id, reviewedAt: publishedAt, updatedAt: publishedAt }).where(eq(schema.newsDrafts.id, id));
   return ok(c, { item: inserted[0], message: 'সংবাদটি সফলভাবে প্রকাশিত হয়েছে।' });
 });
