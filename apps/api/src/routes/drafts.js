@@ -4,14 +4,46 @@ import { requireAdmin } from '../middleware/auth.js';
 import { requireSameOrigin } from '../middleware/csrf.js';
 import { ok, jsonError } from '../utils/http.js';
 import { desc, eq } from 'drizzle-orm';
-import { draftUpdateSchema, validateBanglaDraftFields } from '@news-ai/validators';
+import { draftUpdateSchema, validateBanglaDraftFields, aiWriterSchema } from '@news-ai/validators';
 import { slugify } from '@news-ai/shared';
 import { writerSystem, writerUser, PROMPT_VERSION } from '../agents/prompts.js';
-import { aiWriterSchema } from '@news-ai/validators';
 import { generateStructured, AiError } from '../services/ai.js';
 
 export const draftRoutes = new Hono();
 draftRoutes.use('*', requireSameOrigin, requireAdmin);
+
+function splitDescriptionToExcerptAndContent(rawDescription = '', fallbackTitle = '') {
+  const cleaned = String(rawDescription || '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+
+  if (!cleaned) {
+    const fb = String(fallbackTitle || '').trim();
+    return { excerpt: fb, content: fb };
+  }
+
+  const lines = cleaned
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length > 1) {
+    return {
+      excerpt: lines[0],
+      content: lines.slice(1).join('\n\n'),
+    };
+  }
+
+  const match = cleaned.match(/^([\s\S]+?[।?!])\s+([\s\S]+)$/);
+  if (match) {
+    return {
+      excerpt: match[1].trim(),
+      content: match[2].trim(),
+    };
+  }
+
+  return { excerpt: cleaned, content: cleaned };
+}
 
 function mapDraft(row, analysis = null) {
   return {
@@ -28,8 +60,10 @@ draftRoutes.get('/drafts', async (c) => {
   const db = getDb(c.env);
   const status = c.req.query('status');
   const limit = Math.min(Number(c.req.query('limit') || 50), 100);
-  let q = db.select().from(schema.newsDrafts).orderBy(desc(schema.newsDrafts.createdAt)).limit(limit);
-  const items = status ? await db.select().from(schema.newsDrafts).where(eq(schema.newsDrafts.status, status)).orderBy(desc(schema.newsDrafts.createdAt)).limit(limit) : await q;
+  const q = db.select().from(schema.newsDrafts).orderBy(desc(schema.newsDrafts.createdAt)).limit(limit);
+  const items = status
+    ? await db.select().from(schema.newsDrafts).where(eq(schema.newsDrafts.status, status)).orderBy(desc(schema.newsDrafts.createdAt)).limit(limit)
+    : await q;
   return ok(c, { items: items.map((d) => mapDraft(d)) });
 });
 
@@ -70,11 +104,21 @@ draftRoutes.post('/drafts/:id/generate', async (c) => {
     });
     const lang = validateBanglaDraftFields(gen.data);
     if (!lang.ok) throw new AiError(lang.issues.join(', '), { status: 502 });
+
+    const split = item?.description
+      ? splitDescriptionToExcerptAndContent(item.description, gen.data.title)
+      : null;
+
+    const baseSlug = slugify(gen.data.slug || gen.data.title || `news-${id}`).slice(0, 70) || `news-${id}`;
+    const nextSlug = baseSlug === draft.slug ? draft.slug : (await (async () => {
+      const exists = await db.select({ id: schema.newsDrafts.id }).from(schema.newsDrafts).where(eq(schema.newsDrafts.slug, baseSlug)).limit(1);
+      return exists[0] && exists[0].id !== id ? `${baseSlug}-${id}`.slice(0, 90) : baseSlug;
+    })());
     await db.update(schema.newsDrafts).set({
       title: gen.data.title,
-      slug: gen.data.slug === draft.slug ? draft.slug : slugify(`${gen.data.slug}-${id}`),
-      excerpt: gen.data.excerpt,
-      content: gen.data.content,
+      slug: nextSlug,
+      excerpt: split?.excerpt || gen.data.excerpt,
+      content: split?.content || gen.data.content,
       seoTitle: gen.data.seoTitle,
       metaDescription: gen.data.metaDescription,
       keywords: JSON.stringify(gen.data.keywords),
@@ -114,14 +158,43 @@ draftRoutes.patch('/drafts/:id', async (c) => {
 draftRoutes.post('/drafts/:id/reject', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const reason = String(body.reason || '').trim();
-  if (reason.length < 3) return jsonError(c, 400, 'বাতিলের কারণ লিখুন।');
+  if (reason.length < 3) return jsonError(c, 400, 'Please provide a rejection reason.');
   const admin = c.get('admin');
   const db = getDb(c.env);
   const item = await db.update(schema.newsDrafts).set({
     status: 'rejected', rejectionReason: reason, reviewedBy: admin?.id || null, reviewedAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   }).where(eq(schema.newsDrafts.id, Number(c.req.param('id')))).returning();
-  if (!item[0]) return jsonError(c, 404, 'খসড়া পাওয়া যায়নি।');
+  if (!item[0]) return jsonError(c, 404, 'Draft not found.');
   return ok(c, { item: mapDraft(item[0]) });
+});
+
+draftRoutes.delete('/drafts/:id', async (c) => {
+  const db = getDb(c.env);
+  const id = Number(c.req.param('id'));
+  const rows = await db.select().from(schema.newsDrafts).where(eq(schema.newsDrafts.id, id)).limit(1);
+  const draft = rows[0];
+  if (!draft) return jsonError(c, 404, 'Draft not found.');
+
+  const published = await db.select({ id: schema.publishedNews.id }).from(schema.publishedNews).where(eq(schema.publishedNews.draftId, id)).limit(1);
+  if (published[0]) {
+    return jsonError(c, 409, 'This draft is already published and cannot be removed.');
+  }
+
+  await db.delete(schema.newsDrafts).where(eq(schema.newsDrafts.id, id));
+
+  // If the collected item was marked drafted only because of this draft, make it reusable.
+  if (draft.collectedNewsId) {
+    const otherDraft = await db.select({ id: schema.newsDrafts.id }).from(schema.newsDrafts).where(eq(schema.newsDrafts.collectedNewsId, draft.collectedNewsId)).limit(1);
+    if (!otherDraft[0]) {
+      const collectedRows = await db.select({ status: schema.collectedNews.status }).from(schema.collectedNews).where(eq(schema.collectedNews.id, draft.collectedNewsId)).limit(1);
+      const collected = collectedRows[0];
+      if (collected && collected.status === 'drafted') {
+        await db.update(schema.collectedNews).set({ status: 'accepted' }).where(eq(schema.collectedNews.id, draft.collectedNewsId));
+      }
+    }
+  }
+
+  return ok(c, { deleted: true, id, message: 'Draft removed.' });
 });
 
 // Step 2: Drafts -> Review queue
@@ -202,22 +275,22 @@ draftRoutes.post('/drafts/:id/publish', async (c) => {
   const existing = await db.select().from(schema.publishedNews).where(eq(schema.publishedNews.slug, draft.slug)).limit(1);
   if (existing[0]) return jsonError(c, 409, 'এই স্লগে ইতিমধ্যে সংবাদ প্রকাশিত হয়েছে।');
   const publishedAt = new Date().toISOString();
-    const inserted = await db.insert(schema.publishedNews).values({
-      draftId: draft.id,
-      title: draft.title,
-      slug: draft.slug,
-      excerpt: draft.excerpt,
-      content: draft.content,
-      seoTitle: draft.seoTitle,
-      metaDescription: draft.metaDescription,
-      keywords: draft.keywords,
-      category: draft.category,
-      sourceAttribution: draft.sourceAttribution,
-      sourceUrls: draft.sourceUrls,
-      imageUrl: draft.imageUrl || null,
-      publishedAt,
-      publishedBy: admin.id
-    }).returning();
+  const inserted = await db.insert(schema.publishedNews).values({
+    draftId: draft.id,
+    title: draft.title,
+    slug: draft.slug,
+    excerpt: draft.excerpt,
+    content: draft.content,
+    seoTitle: draft.seoTitle,
+    metaDescription: draft.metaDescription,
+    keywords: draft.keywords,
+    category: draft.category,
+    sourceAttribution: draft.sourceAttribution,
+    sourceUrls: draft.sourceUrls,
+    imageUrl: draft.imageUrl || null,
+    publishedAt,
+    publishedBy: admin.id
+  }).returning();
   await db.update(schema.newsDrafts).set({ status: 'published', reviewedBy: admin.id, reviewedAt: publishedAt, updatedAt: publishedAt }).where(eq(schema.newsDrafts.id, id));
   return ok(c, { item: inserted[0], message: 'সংবাদটি সফলভাবে প্রকাশিত হয়েছে।' });
 });

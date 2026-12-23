@@ -4,18 +4,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { SiteHeader } from '../components/site-header';
 import { SiteFooter } from '../components/site-footer';
 import { OFFICIAL_CATEGORIES, formatDateBn, toBanglaDigits } from '@news-ai/shared';
+import { extractList, getPublicApiBase } from '../lib/public-news';
 
-const PUBLIC_NEWS_URL = 'https://news-ai-api.asrafulhoda789.workers.dev/api/public/news?limit=30';
+const PUBLIC_NEWS_URL = `${getPublicApiBase()}/public/news?limit=30`;
 
 const labelFor = (key) => OFFICIAL_CATEGORIES.find((c) => c.key === key)?.label || key || 'সংবাদ';
 const slugFor = (key) => OFFICIAL_CATEGORIES.find((c) => c.key === key)?.slug || key;
 
-function extractItems(payload) {
-  if (Array.isArray(payload?.items)) return payload.items;
-  if (Array.isArray(payload?.data?.items)) return payload.data.items;
-  if (Array.isArray(payload)) return payload;
-  return [];
-}
+
 
 export default function HomePage() {
   const [items, setItems] = useState([]);
@@ -44,7 +40,7 @@ export default function HomePage() {
 
         const json = await res.json();
         if (!active) return;
-        setItems(extractItems(json));
+        setItems(extractList(json));
       } catch (err) {
         if (!active || err?.name === 'AbortError') return;
         setErrorMsg('সংবাদ লোড করা যায়নি। API বা নেটওয়ার্ক সংযোগ যাচাই করুন।');
@@ -86,12 +82,12 @@ export default function HomePage() {
   }, [sectionItems]);
 
   return (
-    <div className="min-h-screen bg-white text-neutral-900 flex flex-col">
+    <div className="min-h-screen bg-white text-neutral-900 flex flex-col overflow-x-hidden">
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {/* Category Filter Bar */}
-        <div className="mb-6 flex items-center gap-2 overflow-x-auto border-b border-neutral-200 pb-3">
+        <div className="mb-6 flex items-center gap-2 overflow-x-auto border-b border-neutral-200 pb-3 [-webkit-overflow-scrolling:touch]">
           <button
             type="button"
             onClick={() => setSelectedCategory('all')}
@@ -136,7 +132,6 @@ export default function HomePage() {
           <div className="rounded-xl border border-neutral-200 bg-white px-6 py-12 text-center">
             <h2 className="text-xl font-bold text-neutral-900">{errorMsg}</h2>
             <p className="mt-2 text-sm text-neutral-500">
-              ব্রাউজারের DevTools → Network ট্যাবে `/api/public/news` এর স্ট্যাটাস দেখুন (401 এলে API middleware order এখনো পুরনো)।
             </p>
             <button
               type="button"
@@ -168,7 +163,7 @@ export default function HomePage() {
             <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <a
                 href={`/news/${featured.slug}`}
-                className="group flex flex-col rounded-xl border border-neutral-200 bg-white p-6 transition hover:border-neutral-300 lg:col-span-7"
+                className="group flex min-w-0 flex-col rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-neutral-300 sm:p-6 lg:col-span-7"
               >
                 {featured.imageUrl && (
                   <span className="relative block aspect-video overflow-hidden rounded-lg mb-4">
@@ -202,7 +197,7 @@ export default function HomePage() {
                 </div>
               </a>
 
-              <aside className="flex h-full flex-col rounded-xl border border-neutral-200 bg-white p-6 lg:col-span-5">
+              <aside className="flex h-full min-w-0 flex-col rounded-xl border border-neutral-200 bg-white p-4 sm:p-6 lg:col-span-5">
                 <h3 className="mb-4 border-b border-neutral-200 pb-3 text-base font-bold text-neutral-900">
                   সর্বশেষ
                 </h3>
@@ -246,7 +241,7 @@ export default function HomePage() {
                   {groupedSections.map(({ key, list }) => (
                     <div
                       key={key}
-                      className="flex flex-col rounded-xl border border-neutral-200 bg-white p-5"
+                      className="flex min-w-0 flex-col rounded-xl border border-neutral-200 bg-white p-4 sm:p-5"
                     >
                       <a
                         href={`/category/${slugFor(key)}`}
@@ -259,19 +254,19 @@ export default function HomePage() {
                             <li key={item.id}>
                               <a
                                 href={`/news/${item.slug}`}
-                                className="flex items-start gap-3 line-clamp-2 text-neutral-800 hover:underline"
+                                className="flex items-start gap-3 text-neutral-800 hover:underline"
                               >
                                 {item.imageUrl && (
-                                  <span className="relative block aspect-video overflow-hidden rounded-lg shrink-0">
+                                  <span className="relative block shrink-0 overflow-hidden rounded-lg">
                                     <img
                                       src={item.imageUrl}
                                       alt={item.title}
-                                      className="w-16 h-10 object-cover"
+                                      className="h-14 w-20 object-cover sm:h-16 sm:w-24"
                                       onError={(e) => { const t = e.target; if (t instanceof HTMLImageElement) t.style.display = 'none'; }}
                                     />
                                   </span>
                                 )}
-                                <p className="leading-snug">{item.title}</p>
+                                <p className="min-w-0 leading-snug line-clamp-2 break-words">{item.title}</p>
                               </a>
                             </li>
                           ))}

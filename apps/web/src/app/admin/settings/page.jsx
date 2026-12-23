@@ -16,7 +16,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <AdminShell title="সেটিংস" description="বিভাগসমূহ ও সংগ্রহ লক্ষ্যমাত্রা">
+    <AdminShell title="Settings" description="Admin settings for categories and other configurations.">
       {(error || message) && <Alert message={error || message} type={!error && message ? 'success' : 'error'} />}
       <div className="card p-4">
         <h2 className="font-bold mb-2">অফিশিয়াল বিভাগসমূহ</h2>

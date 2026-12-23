@@ -7,7 +7,7 @@ export default function ActivityPage() {
   const jobs = useAdminData('/admin/jobs?limit=100');
   const usage = useAdminData('/admin/ai-usage?limit=100');
   return (
-    <AdminShell title="কার্যকলাপ ও এআই ব্যবহার" description="জব লগ এবং মডেল অনুরোধের হিসাব">
+    <AdminShell title="Activity" description="Recent jobs and AI usage logs.">
       {jobs.error && <Alert message={jobs.error} />}{usage.error && <Alert message={usage.error} />}
       <div className="card p-4">
         <h2 className="font-bold mb-3">জব লগ</h2>

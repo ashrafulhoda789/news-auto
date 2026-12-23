@@ -1,8 +1,10 @@
-﻿export function jsonError(c, status, message, extra = {}) {
+export function jsonError(c, status, message, extra = {}) {
+  c.header('Content-Type', 'application/json; charset=utf-8');
   return c.json({ ok: false, message, ...extra }, status);
 }
 
 export function ok(c, data = {}, status = 200) {
+  c.header('Content-Type', 'application/json; charset=utf-8');
   return c.json({ ok: true, ...data }, status);
 }
 

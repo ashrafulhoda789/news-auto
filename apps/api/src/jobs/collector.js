@@ -11,20 +11,20 @@ export async function runCollector(db, env, opts = {}) {
   const sources = await db.select().from(schema.newsSources).where(
     and(
       eq(schema.newsSources.enabled, true),
-      inArray(schema.newsSources.permissionStatus, ['approved', 'metadata_only'])
+      eq(schema.newsSources.permissionStatus, 'approved')
     )
   );
   if (sources.length === 0) {
     const totalSources = await db.select({ value: sql`count(*)` }).from(schema.newsSources);
     const enabledCount = await db.select({ value: sql`count(*)` }).from(schema.newsSources).where(eq(schema.newsSources.enabled, true));
-    const approvedCount = await db.select({ value: sql`count(*)` }).from(schema.newsSources).where(inArray(schema.newsSources.permissionStatus, ['approved', 'metadata_only']));
+    const approvedCount = await db.select({ value: sql`count(*)` }).from(schema.newsSources).where(eq(schema.newsSources.permissionStatus, 'approved'));
     const meta = {
       trigger: opts.trigger || 'manual',
       reason: 'no_eligible_sources',
       totalSources: Number(totalSources[0]?.value || 0),
       enabledSources: Number(enabledCount[0]?.value || 0),
       permittedSources: Number(approvedCount[0]?.value || 0),
-      hint: 'Enable a source and set permissionStatus to approved or metadata_only, and ensure feedUrl is set.'
+      hint: 'Set source to Active (enabled + approved) and ensure feedUrl is set.'
     };
     await logJob(db, { jobType: 'collect_all', status: 'completed', startedAt, finishedAt: new Date().toISOString(), itemsProcessed: 0, metadata: meta });
     return { status: 'completed', sources: [], totalNew: 0, ...meta };
@@ -55,9 +55,9 @@ export async function runCollectorForSource(db, env, sourceId, opts = {}, source
   const source = sourceRow || (await db.select().from(schema.newsSources).where(eq(schema.newsSources.id, Number(sourceId))).limit(1))[0];
   if (!source) return { status: 'failed', error: 'Source not found.' };
   if (!source.enabled) return { status: 'failed', error: 'Source is disabled. Enable it first.' };
-  if (!['approved', 'metadata_only'].includes(source.permissionStatus)) {
-    await logJob(db, { jobType: 'collect_source', sourceId: source.id, status: 'failed', startedAt, finishedAt: new Date().toISOString(), errorMessage: 'Source permission not approved', metadata: { permissionStatus: source.permissionStatus } });
-    return { status: 'failed', error: 'Source permission is not approved/metadata_only.' };
+  if (source.permissionStatus !== 'approved') {
+    await logJob(db, { jobType: 'collect_source', sourceId: source.id, status: 'failed', startedAt, finishedAt: new Date().toISOString(), errorMessage: 'Source is not approved', metadata: { permissionStatus: source.permissionStatus } });
+    return { status: 'failed', error: 'Source is not approved. Set it to Active first.' };
   }
   if (!source.feedUrl) {
     await logJob(db, { jobType: 'collect_source', sourceId: source.id, status: 'failed', startedAt, finishedAt: new Date().toISOString(), errorMessage: 'Missing feed URL' });

@@ -4,10 +4,12 @@ import { remainingAiDailyCap } from '../apps/api/src/services/daily-cap.js';
 import { parseFeed, extractImageFromHtmlMeta } from '../apps/api/src/services/parser.js';
 
 describe('shared utilities', () => {
-  it('slugify converts Bangla to a URL slug', () => {
-    expect(slugify('বাংলা সংবাদ')).toBe('বাংলা-সংবাদ');
+      it('slugify returns an English-only URL slug', () => {
+    const banglaSlug = slugify('????? ?????');
+    expect(banglaSlug).toMatch(/^news-\d+$/); // no latin chars in input => safe fallback
     expect(slugify('Hello World!!!')).toBe('hello-world');
-    expect(slugify('')).not.toBe('');
+    const empty = slugify('');
+    expect(empty).toMatch(/^news-\d+$/);
   });
 
   it('formatDateBn returns empty for invalid dates', () => {

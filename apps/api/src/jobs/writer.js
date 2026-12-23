@@ -45,8 +45,9 @@ export async function runWriter(db, env, opts = {}) {
       const draftData = gen.data;
       const langCheck = validateBanglaDraftFields(draftData);
       if (!langCheck.ok) throw new AiError(`বাংলা ভাষা যাচাই ব্যর্থ: ${langCheck.issues.join(', ')}`, { status: 502, retryable: false });
-      const existingSlug = await db.select({ id: schema.newsDrafts.id }).from(schema.newsDrafts).where(eq(schema.newsDrafts.slug, draftData.slug)).limit(1);
-      const slug = existingSlug[0] ? `${draftData.slug}-${Date.now()}` : draftData.slug;
+      const baseSlug = slugify(draftData.slug || draftData.title || `news-${item.id}`).slice(0, 70) || `news-${item.id}`;
+      const existingSlug = await db.select({ id: schema.newsDrafts.id }).from(schema.newsDrafts).where(eq(schema.newsDrafts.slug, baseSlug)).limit(1);
+      const slug = existingSlug[0] ? `${baseSlug}-${Date.now()}`.slice(0, 90) : baseSlug;
       const finalCategory = category;
       const inserted = await db.insert(schema.newsDrafts).values({
         eventGroupId: item.eventGroupId || item.id,

@@ -137,10 +137,10 @@ export default function AdminOverview() {
 
   const metrics = data.metrics || {};
   return (
-    <AdminShell title="সারাংশ" description="সংগ্রহ, খসড়া ও প্রকাশনা কার্যক্রমের সংক্ষিপ্ত দৃশ্য"
+    <AdminShell title="Overview" description="Summary of collected news, drafts, published news, and failed jobs."
       actions={
         <div className="stack" style={{ gap: '.4rem' }}>
-          <div className="row" aria-busy={action !== null}>
+          <div className="row w-full" aria-busy={action !== null}>
             <button className="btn" disabled={action !== null} onClick={() => run('collect')}>সংবাদ সংগ্রহ করুন</button>
             <button className="btn" disabled={action !== null} onClick={() => run('analyze')}>এআই বিশ্লেষণ</button>
             <button className="btn btn-primary" disabled={action !== null} onClick={() => run('pipeline')}>সম্পূর্ণ প্রক্রিয়া চালান</button>
@@ -157,11 +157,11 @@ export default function AdminOverview() {
       ) : error ? (
         <Alert message={error} />
       ) : null}
-      <div className="grid-2">
-        <div className="card p-4"><p className="muted text-sm">সংগৃহীত সংবাদ</p><p className="text-2xl font-bold">{bnCount(metrics.collected)}</p></div>
-        <div className="card p-4"><p className="muted text-sm">পর্যালোচনার অপেক্ষায় খসড়া</p><p className="text-2xl font-bold">{bnCount(metrics.draftsPending)}</p></div>
-        <div className="card p-4"><p className="muted text-sm">প্রকাশিত সংবাদ</p><p className="text-2xl font-bold">{bnCount(metrics.published)}</p></div>
-        <div className="card p-4"><p className="muted text-sm">ব্যর্থ জব</p><p className="text-2xl font-bold">{bnCount(metrics.failedJobs)}</p></div>
+      <div className="grid-4">
+        <div className="card p-4 min-w-0"><p className="muted text-sm">সংগৃহীত সংবাদ</p><p className="text-2xl font-bold">{bnCount(metrics.collected)}</p></div>
+        <div className="card p-4 min-w-0"><p className="muted text-sm">পর্যালোচনার অপেক্ষায়</p><p className="text-2xl font-bold">{bnCount(metrics.draftsPending)}</p></div>
+        <div className="card p-4 min-w-0"><p className="muted text-sm">প্রকাশিত সংবাদ</p><p className="text-2xl font-bold">{bnCount(metrics.published)}</p></div>
+        <div className="card p-4 min-w-0"><p className="muted text-sm">ব্যর্থ</p><p className="text-2xl font-bold">{bnCount(metrics.failedJobs)}</p></div>
       </div>
       <div className="card p-4">
         <h2 className="font-bold mb-3">সাম্প্রতিক কার্যকলাপ</h2>

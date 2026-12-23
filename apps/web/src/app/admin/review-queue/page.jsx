@@ -43,7 +43,7 @@ export default function ReviewQueuePage() {
 
   const items = data.items || [];
   return (
-    <AdminShell title="পর্যালোচনা সারি" description="কেবল এই তালিকার খসড়াসমূহ প্রকাশযোগ্য"
+    <AdminShell title="Review Queue" description="Only approved drafts are shown here."
       actions={<button className="btn btn-primary" disabled={publishingAll || loading || items.length === 0} onClick={publishAll}>
         {publishingAll ? 'প্রকাশ হচ্ছে…' : 'সব প্রকাশ করুন'}
       </button>}>

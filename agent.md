@@ -1422,25 +1422,17 @@ Update the Admin Overview UI in `apps/web/src/app/admin/page.jsx` (and any relat
 
 
    --------------------------New Update Section--------------------
-   Fix the public news fetching, article detail navigation, and admin sidebar scroll behavior in this Bangla News Automation Platform without changing any existing admin features, editorial workflows, API contracts, or DB schemas:
+  Update the news collection and draft-creation flow in `apps/api` so articles are fetched from their full source page instead of keeping truncated RSS summaries like `... বিস্তারিত`.
 
-1. Public Landing Page (`/`) & Detail Page (`/news/[slug]`) — Direct Fetch + Response Normalization:
-   - Normalize API responses in a shared helper so both `{ items }` / `{ item }` AND `{ ok: true, data: { items } }` / `{ ok: true, data: { item } }` work seamlessly.
-   - Ensure `/` and `/news/[slug]` reliably load published news from the public API (`GET /api/public/news` and `GET /api/public/news/:slug`):
-     - Perform a client-side fetch (with `cache: 'no-store'` / fresh query) on mount/slug change so live published items appear immediately even if SSR/edge cache is stale or wrapped.
-     - Keep clean Bangla loading, empty, and error states (with a subtle retry action on fetch error; remove any redundant "প্রচ্ছদে ফিরুন" button from the `/` empty state).
-   - Polish `/` with a clean white editorial newspaper layout (`bg-white`, centered container, single-line horizontal-scroll category bar with `সব` + categories, balanced two-column lead/latest grid, and clean `বিভাগ অনুযায়ী` sections without nested double-card clutter or fabricated image placeholders).
-
-2. Admin Published News -> Show Button:
-   - In the Admin Published News view, ensure the "Show" action links/navigates directly to `/news/${item.slug}` (opening in the same tab or expected navigation without breaking auth/session cookies).
-   - Do NOT alter any existing admin CRUD, publish, review, draft, collect, analyze, or settings features.
-
-3. Admin Sidebar Static / Non-Scrolling with Responsiveness:
-   - Update the Admin layout/shell so the sidebar stays fixed/static while scrolling:
-     - On desktop (`lg:` / `md:`): `h-screen overflow-hidden` outer shell, fixed/sticky `w-64 shrink-0` sidebar, and `flex-1 overflow-y-auto` main content area so only the content scrolls.
-     - On mobile: responsive drawer/toggle behavior preserved, with the drawer panel itself scrollable if needed while keeping existing navigation items intact.
-
-4. Verification:
-   - Verify `ok()` envelope handling in `apps/api/src/utils/http.js` if needed (without breaking existing tests).
-   - Run `bun test` and `bun run --cwd apps/web build`.
-   - Report all modified files, any API envelope/URL mismatch found, and build/test results.
+Requirements:
+1. In `apps/api/src/jobs/collector.js` (and/or the article extraction helper used during `send-to-draft` / `generate`):
+   - Add a `fetchFullArticle(canonicalUrl)` helper using `fetch` with a timeout (e.g. 8–10s), realistic browser/bot headers, and HTML-to-text cleaning.
+   - Strip `<script>`, `<style>`, `<noscript>`, `<nav>`, `<footer>`, `<header>`, `<aside>`, ads, share bars, and related-news widgets.
+   - Extract the main article body from `<article>`, `[itemprop="articleBody"]`, or the largest content container, preserving paragraph breaks (`\n\n`).
+   - Clean trailing truncation markers like `... বিস্তারিত`, `বিস্তারিত`, `আরও পড়ুন`, `Read more` if they appear at the end of a summary.
+2. Fallback & Safety:
+   - If `fetchFullArticle` fails (403, paywall, timeout, empty text, or Cloudflare challenge), keep the existing RSS `description` without failing the collector run.
+   - Do not change database schema, admin UI routes, auth, or existing API response shapes.
+   - Keep `splitDescriptionToExcerptAndContent` behavior if used for `excerpt` / `content`.
+3. Also check `apps/api/src/routes/collection.js` (`send-to-draft`) and `apps/api/src/routes/drafts.js` (`generate`): if `collected_news` still has a short/truncated `description` ending with `...` or `বিস্তারিত`, optionally re-fetch once from `canonicalUrl` before building the draft.
+4. Provide exact files changed and deploy command (`bun run --cwd apps/api deploy`).

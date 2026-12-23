@@ -1,13 +1,9 @@
 import { SiteHeader } from '../../../components/site-header';
 import { SiteFooter } from '../../../components/site-footer';
 import { OFFICIAL_CATEGORIES, formatDateBn } from '@news-ai/shared';
+import { extractList, getPublicApiBase } from '../../../lib/public-news';
 
-const API_BASE =
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.NEXT_PUBLIC_API_BASE_URL ||
-  (import.meta.env.DEV
-    ? 'http://127.0.0.1:8787/api'
-    : 'https://news-ai-api.asrafulhoda789.workers.dev/api');
+const API_BASE = getPublicApiBase();
 
 const labelFor = (key) => OFFICIAL_CATEGORIES.find((c) => c.key === key)?.label || 'সংবাদ';
 
@@ -16,7 +12,7 @@ async function getCategoryNews(slug) {
     const res = await fetch(`${API_BASE}/public/category/${encodeURIComponent(slug)}/news?limit=30`, { cache: 'no-store' });
     if (!res.ok) return { items: [], error: true };
     const data = await res.json();
-    return { items: Array.isArray(data?.items) ? data.items : [], error: false };
+    return { items: extractList(data), error: false };
   } catch { return { items: [], error: true }; }
 }
 
@@ -29,10 +25,10 @@ export default async function CategoryPage({ params }) {
 
   if (!category) {
     return (
-      <div>
+      <div className="min-h-screen overflow-x-hidden bg-stone-50 text-stone-900 flex flex-col">
         <SiteHeader />
-        <main className="container-shell py-16 text-center">
-          <h1 className="text-2xl font-bold">বিভাগ পাওয়া যায়নি</h1>
+        <main className="container-shell flex-1 py-12 sm:py-16 text-center">
+          <h1 className="text-2xl font-bold sm:text-3xl">বিভাগ পাওয়া যায়নি</h1>
           <p className="muted mt-2">এই বিভাগটি খুঁজে পাওয়া যায়নি।</p>
           <a className="btn mt-4" href="/">প্রচ্ছদে ফিরুন</a>
         </main>
@@ -43,10 +39,10 @@ export default async function CategoryPage({ params }) {
 
   if (news.error) {
     return (
-      <div>
+      <div className="min-h-screen overflow-x-hidden bg-stone-50 text-stone-900 flex flex-col">
         <SiteHeader />
-        <main className="container-shell py-16 text-center">
-          <h1 className="text-2xl font-bold">সংবাদ লোড করা যায়নি</h1>
+        <main className="container-shell flex-1 py-12 sm:py-16 text-center">
+          <h1 className="text-2xl font-bold sm:text-3xl">সংবাদ লোড করা যায়নি</h1>
           <p className="muted mt-2">সার্ভার সংযোগে সমস্যা হচ্ছে। কিছুক্ষণ পর আবার চেষ্টা করুন।</p>
           <a className="btn mt-4" href="/">প্রচ্ছদে ফিরুন</a>
         </main>
@@ -56,20 +52,20 @@ export default async function CategoryPage({ params }) {
   }
 
   return (
-    <div>
+    <div className="min-h-screen overflow-x-hidden bg-stone-50 text-stone-900 flex flex-col">
       <SiteHeader />
-      <main className="container-shell py-8 stack">
-        <div>
+      <main className="container-shell min-w-0 flex-1 py-6 sm:py-8 stack">
+        <div className="min-w-0">
           <a href="/" className="text-sm" style={{ color: '#0f5f6a' }}>← প্রচ্ছদ</a>
           <p className="muted text-sm mt-3">বিভাগ</p>
-          <h1 className="text-3xl font-bold mt-1">{category.label}</h1>
+          <h1 className="mt-1 text-2xl font-bold break-words sm:text-3xl">{category.label}</h1>
         </div>
         {news.items.length === 0 ? (
-          <div className="card p-8 text-center muted">এই বিভাগে এখনো কোনো প্রকাশিত সংবাদ নেই।</div>
+          <div className="card p-6 sm:p-8 text-center muted">এই বিভাগে এখনো কোনো প্রকাশিত সংবাদ নেই।</div>
         ) : (
-          <div className="grid-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
             {news.items.map((item) => (
-              <a key={item.id} href={`/news/${item.slug}`} className="card p-5 block">
+              <a key={item.id} href={`/news/${item.slug}`} className="card block min-w-0 p-4 sm:p-5">
                 {item.imageUrl && (
                   <span className="relative block aspect-video overflow-hidden rounded-lg mb-3">
                       <img
@@ -80,13 +76,10 @@ export default async function CategoryPage({ params }) {
                       />
                   </span>
                 )}
-                <span className="badge">{category.label}</span>
-                <h2 className="font-semibold mt-3">{item.title}</h2>
-                <p className="muted text-sm mt-2">{item.excerpt}</p>
-                <p className="text-xs muted mt-3">
-                  {formatDateBn(item.publishedAt)}
-                  {item.sourceAttribution ? ` • ${item.sourceAttribution}` : ''}
-                </p>
+                <p className="muted text-xs">{formatDateBn(item.publishedAt)}</p>
+                <h2 className="font-bold mt-2 text-lg leading-snug">{item.title}</h2>
+                <p className="mt-2 text-sm muted">{item.excerpt}</p>
+                {item.sourceAttribution && <p className="mt-3 text-xs muted">সূত্র: {item.sourceAttribution}</p>}
               </a>
             ))}
           </div>

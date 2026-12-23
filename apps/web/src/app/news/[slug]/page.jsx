@@ -5,22 +5,11 @@ import { useParams } from 'next/navigation';
 import { SiteHeader } from '../../../components/site-header';
 import { SiteFooter } from '../../../components/site-footer';
 import { OFFICIAL_CATEGORIES, formatDateBn } from '@news-ai/shared';
+import { extractItem, extractList, getPublicApiBase } from '../../../lib/public-news';
 
-const API_BASE = 'https://news-ai-api.asrafulhoda789.workers.dev/api';
+const API_BASE = getPublicApiBase();
 
 const labelFor = (key) => OFFICIAL_CATEGORIES.find((c) => c.key === key)?.label || 'সংবাদ';
-
-function extractItem(payload) {
-  if (payload?.item && typeof payload.item === 'object') return payload.item;
-  if (payload?.data?.item && typeof payload.data.item === 'object') return payload.data.item;
-  return null;
-}
-
-function extractItems(payload) {
-  if (Array.isArray(payload?.items)) return payload.items;
-  if (Array.isArray(payload?.data?.items)) return payload.data.items;
-  return [];
-}
 
 export default function ArticlePage() {
   const params = useParams();
@@ -88,7 +77,7 @@ export default function ArticlePage() {
             );
             if (relRes.ok) {
               const relJson = await relRes.json();
-              const list = extractItems(relJson)
+              const list = extractList(relJson)
                 .filter((n) => n.slug !== item.slug)
                 .slice(0, 3);
               if (active) setRelated(list);
@@ -113,10 +102,10 @@ export default function ArticlePage() {
   }, [slug, reloadTick]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-neutral-900">
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-white text-neutral-900">
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {loading && (
           <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6 md:p-8">
             <div className="h-6 w-24 animate-pulse rounded-full bg-neutral-100" />
@@ -171,7 +160,7 @@ export default function ArticlePage() {
 
         {!loading && !errorMsg && article && (
           <div className="space-y-8">
-            <article className="rounded-xl border border-neutral-200 bg-white p-6 md:p-8">
+            <article className="min-w-0 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6 md:p-8">
               <span className="inline-flex w-fit rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-700">
                 {labelFor(article.category)}
               </span>
@@ -187,14 +176,14 @@ export default function ArticlePage() {
                 </span>
               )}
 
-              <h1 className="mt-3 text-2xl font-bold leading-snug text-neutral-900 sm:text-3xl">
+              <h1 className="mt-3 break-words text-2xl font-bold leading-snug text-neutral-900 sm:text-3xl">
                 {article.title}
               </h1>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-neutral-500">
+              <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-500">
                 <span>প্রকাশ: {formatDateBn(article.publishedAt)}</span>
-                <span>•</span>
-                <span>{article.sourceAttribution || 'সূত্র: সংযুক্ত সূত্রসমূহ'}</span>
+                <span className="hidden sm:inline">•</span>
+                <span className="min-w-0 break-words">{article.sourceAttribution || 'সূত্র: সংযুক্ত সূত্রসমূহ'}</span>
               </div>
 
               {article.excerpt && (
@@ -203,13 +192,13 @@ export default function ArticlePage() {
                 </p>
               )}
 
-              <div className="mt-6 space-y-4 text-base leading-relaxed text-neutral-800">
+              <div className="mt-6 space-y-4 text-base leading-relaxed text-neutral-800 break-words">
                 {String(article.content || '')
                   .split(/\n+/)
                   .map((p) => p.trim())
                   .filter(Boolean)
                   .map((p, i) => (
-                    <p key={i}>{p}</p>
+                    <p key={i} className="break-words">{p}</p>
                   ))}
               </div>
 
@@ -235,14 +224,14 @@ export default function ArticlePage() {
             </article>
 
             {related.length > 0 && (
-              <section className="rounded-xl border border-neutral-200 bg-white p-6">
+              <section className="min-w-0 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6">
                 <h2 className="mb-4 text-lg font-bold text-neutral-900">সম্পর্কিত সংবাদ</h2>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                   {related.map((n) => (
                     <a
                       key={n.id ?? n.slug}
                       href={`/news/${n.slug}`}
-                      className="rounded-lg border border-neutral-200 p-4 transition hover:border-neutral-400"
+                      className="min-w-0 rounded-lg border border-neutral-200 p-4 transition hover:border-neutral-400"
                     >
                       {n.imageUrl && (
                         <span className="relative block aspect-video overflow-hidden rounded-lg mb-3">

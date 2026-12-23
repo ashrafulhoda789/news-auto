@@ -13,6 +13,9 @@ export async function getSource(db, id) {
 
 export async function createSource(db, data) {
   const key = slugify(data.key || data.name).slice(0, 60);
+  // New sources default to inactive/unapproved unless explicitly activated via the toggle flow.
+  const enabled = data.enabled === true;
+  const permissionStatus = enabled ? 'approved' : 'pending_review';
   const values = {
     name: data.name,
     key,
@@ -20,8 +23,8 @@ export async function createSource(db, data) {
     feedUrl: data.feedUrl || null,
     sourceType: data.sourceType || 'rss',
     language: data.language || 'bn',
-    permissionStatus: data.permissionStatus || 'pending_review',
-    enabled: !!data.enabled,
+    permissionStatus,
+    enabled,
     pollingIntervalMinutes: data.pollingIntervalMinutes || 15,
     permissionNotes: data.permissionNotes || '',
     categoryMapping: JSON.stringify(data.categoryMapping || {}),
